@@ -668,7 +668,7 @@ class UploadedFile(db.Model):
     storage_type = db.Column(db.Enum('local', 's3', name='storage_types'), default='local', nullable=False)
     uploader_id = db.Column(UUID(as_uuid=True), db.ForeignKey('users.id'), nullable=False)
     is_public = db.Column(db.Boolean, default=False, nullable=False)
-    metadata = db.Column(JSONB, nullable=True, default=dict)  # Additional file metadata
+    file_metadata  = db.Column(JSONB, nullable=True, default=dict)  # Additional file metadata
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     
     def to_dict(self):

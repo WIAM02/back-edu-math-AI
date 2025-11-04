@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from flask_migrate import init, migrate, upgrade, downgrade
 from app import create_app
 from app.extensions import db
-from app.models import User, Exercise, StudentProgress, ChatConversation, Class, UploadedFile, Notification
+from app.models import User, Exercise, Progress, ChatConversation, Class, UploadedFile, Notification
 
 def create_admin_user():
     """Create an admin user interactively."""
@@ -35,11 +35,20 @@ def create_admin_user():
             print("Password is required")
             return
         
+        # Parse full name into first and last name
+        name_parts = full_name.split(' ', 1)
+        first_name = name_parts[0] if name_parts else ''
+        last_name = name_parts[1] if len(name_parts) > 1 else ''
+        
         admin_user = User(
             email=email,
-            full_name=full_name,
             role='admin'
         )
+        # Set profile data directly
+        if not admin_user.profile_data:
+            admin_user.profile_data = {}
+        admin_user.profile_data['first_name'] = first_name
+        admin_user.profile_data['last_name'] = last_name
         admin_user.set_password(password)
         
         try:
@@ -117,11 +126,20 @@ def seed_sample_data():
         for user_data in users_data:
             existing_user = User.query.filter_by(email=user_data['email']).first()
             if not existing_user:
+                # Parse full name into first and last name
+                name_parts = user_data['full_name'].split(' ', 1)
+                first_name = name_parts[0] if name_parts else ''
+                last_name = name_parts[1] if len(name_parts) > 1 else ''
+                
                 user = User(
                     email=user_data['email'],
-                    full_name=user_data['full_name'],
                     role=user_data['role']
                 )
+                # Set profile data directly
+                if not user.profile_data:
+                    user.profile_data = {}
+                user.profile_data['first_name'] = first_name
+                user.profile_data['last_name'] = last_name
                 user.set_password(user_data['password'])
                 db.session.add(user)
                 created_users[user_data['role'] + '_' + user_data['email'].split('@')[0]] = user
@@ -143,60 +161,80 @@ def seed_sample_data():
         student3 = User.query.filter_by(email='student3@edumath-ai.com').first()
         
         # Create sample exercises
+        # Ensure we have at least one professor or admin for created_by
+        if not prof1 and not admin:
+            print("✗ Error: No professor or admin found. Cannot create exercises.")
+            return
+        
         exercises_data = [
             {
                 'title': 'Basic Addition',
                 'description': 'Practice basic addition problems',
-                'content': 'Solve: 5 + 3 = ?',
-                'difficulty': 'beginner',
-                'topic': 'arithmetic',
-                'points': 10
+                'questions': [{'id': 1, 'text': 'Solve: 5 + 3 = ?', 'type': 'short_answer'}],
+                'solutions': [{'id': 1, 'answer': '8', 'explanation': '5 + 3 = 8'}],
+                'difficulty': 'easy',
+                'subject': 'Arithmetic',
+                'max_score': 10.0,
+                'created_by': prof1.id if prof1 else admin.id
             },
             {
                 'title': 'Multiplication Tables',
                 'description': 'Practice multiplication tables',
-                'content': 'Solve: 7 × 8 = ?',
-                'difficulty': 'beginner',
-                'topic': 'arithmetic',
-                'points': 15
+                'questions': [{'id': 1, 'text': 'Solve: 7 × 8 = ?', 'type': 'short_answer'}],
+                'solutions': [{'id': 1, 'answer': '56', 'explanation': '7 × 8 = 56'}],
+                'difficulty': 'easy',
+                'subject': 'Arithmetic',
+                'max_score': 15.0,
+                'created_by': prof1.id if prof1 else admin.id
             },
             {
                 'title': 'Linear Equations',
                 'description': 'Solve linear equations',
-                'content': 'Solve for x: 2x + 5 = 13',
-                'difficulty': 'intermediate',
-                'topic': 'algebra',
-                'points': 20
+                'questions': [{'id': 1, 'text': 'Solve for x: 2x + 5 = 13', 'type': 'short_answer'}],
+                'solutions': [{'id': 1, 'answer': 'x = 4', 'explanation': '2x + 5 = 13, so 2x = 8, therefore x = 4'}],
+                'difficulty': 'medium',
+                'subject': 'Algebra',
+                'max_score': 20.0,
+                'created_by': prof1.id if prof1 else admin.id
             },
             {
                 'title': 'Quadratic Equations',
                 'description': 'Solve quadratic equations using the quadratic formula',
-                'content': 'Solve: x² - 5x + 6 = 0',
-                'difficulty': 'intermediate',
-                'topic': 'algebra',
-                'points': 25
+                'questions': [{'id': 1, 'text': 'Solve: x² - 5x + 6 = 0', 'type': 'short_answer'}],
+                'solutions': [{'id': 1, 'answer': 'x = 2 or x = 3', 'explanation': 'Factoring: (x-2)(x-3) = 0, so x = 2 or x = 3'}],
+                'difficulty': 'medium',
+                'subject': 'Algebra',
+                'max_score': 25.0,
+                'created_by': prof2.id if prof2 else admin.id
             },
             {
                 'title': 'Pythagorean Theorem',
                 'description': 'Apply the Pythagorean theorem to find missing sides',
-                'content': 'In a right triangle, if a = 3 and b = 4, find c.',
-                'difficulty': 'intermediate',
-                'topic': 'geometry',
-                'points': 20
+                'questions': [{'id': 1, 'text': 'In a right triangle, if a = 3 and b = 4, find c.', 'type': 'short_answer'}],
+                'solutions': [{'id': 1, 'answer': 'c = 5', 'explanation': 'c² = a² + b² = 3² + 4² = 9 + 16 = 25, so c = 5'}],
+                'difficulty': 'medium',
+                'subject': 'Geometry',
+                'max_score': 20.0,
+                'created_by': prof1.id if prof1 else admin.id
             },
             {
                 'title': 'Calculus Derivatives',
                 'description': 'Find derivatives of polynomial functions',
-                'content': 'Find the derivative of f(x) = 3x² + 2x - 1',
-                'difficulty': 'advanced',
-                'topic': 'calculus',
-                'points': 30
+                'questions': [{'id': 1, 'text': 'Find the derivative of f(x) = 3x² + 2x - 1', 'type': 'short_answer'}],
+                'solutions': [{'id': 1, 'answer': "f'(x) = 6x + 2", 'explanation': "Using power rule: d/dx(3x²) = 6x, d/dx(2x) = 2, d/dx(-1) = 0"}],
+                'difficulty': 'hard',
+                'subject': 'Calculus',
+                'max_score': 30.0,
+                'created_by': prof2.id if prof2 else admin.id
             }
         ]
         
         created_exercises = []
         for exercise_data in exercises_data:
             exercise = Exercise(**exercise_data)
+            exercise.is_published = True
+            exercise.type = 'short_answer'  # Set exercise type
+            exercise.tags = [exercise_data['subject'].lower()]  # Set tags
             db.session.add(exercise)
             created_exercises.append(exercise)
         
@@ -216,7 +254,7 @@ def seed_sample_data():
                     'description': 'Introduction to algebraic concepts and problem solving',
                     'professor_id': prof1.id,
                     'subject': 'Algebra',
-                    'enrollment_code': 'ALG001',
+                    'class_code': 'ALG001',
                     'max_students': 30
                 },
                 {
@@ -224,7 +262,7 @@ def seed_sample_data():
                     'description': 'Fundamental principles of geometry',
                     'professor_id': prof1.id,
                     'subject': 'Geometry',
-                    'enrollment_code': 'GEO001',
+                    'class_code': 'GEO001',
                     'max_students': 25
                 },
                 {
@@ -232,7 +270,7 @@ def seed_sample_data():
                     'description': 'Introduction to differential and integral calculus',
                     'professor_id': prof2.id,
                     'subject': 'Calculus',
-                    'enrollment_code': 'CALC001',
+                    'class_code': 'CALC001',
                     'max_students': 20
                 }
             ]
@@ -252,11 +290,11 @@ def seed_sample_data():
         # Create some sample progress for students
         if student1 and created_exercises:
             for i, exercise in enumerate(created_exercises[:3]):  # First 3 exercises
-                progress = StudentProgress(
-                    user_id=student1.id,
+                progress = Progress(
+                    student_id=student1.id,
                     exercise_id=exercise.id,
-                    completed=True,
-                    score=85 + (i * 5),  # 85, 90, 95
+                    status='completed',
+                    score=85.0 + (i * 5),  # 85, 90, 95
                     attempts=1,
                     time_spent=120 + (i * 30)  # 2-3.5 minutes
                 )
@@ -291,7 +329,7 @@ def show_stats():
         print(f"  - Professors: {User.query.filter_by(role='professor').count()}")
         print(f"  - Students: {User.query.filter_by(role='student').count()}")
         print(f"Exercises: {Exercise.query.count()}")
-        print(f"Student Progress: {StudentProgress.query.count()}")
+        print(f"Student Progress: {Progress.query.count()}")
         print(f"Chat Conversations: {ChatConversation.query.count()}")
         print(f"Classes: {Class.query.count()}")
         print(f"Uploaded Files: {UploadedFile.query.count()}")

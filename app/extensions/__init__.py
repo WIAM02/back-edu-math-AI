@@ -76,7 +76,9 @@ def init_extensions(app):
         "version": "1.0.0",
         "description": "Production-grade backend API for educational platform"
     }
-    swagger.init_app(app, config=swagger_config)
+    app.config['SWAGGER'] = swagger_config
+    swagger.init_app(app)
+
     
     # JWT configuration
     @jwt.token_in_blocklist_loader

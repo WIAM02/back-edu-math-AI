@@ -212,5 +212,7 @@ def main():
         print(f"\n❌ Application error: {e}")
         sys.exit(1)
 
+app = create_app()
+
 if __name__ == '__main__':
     main()

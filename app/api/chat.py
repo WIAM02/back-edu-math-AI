@@ -8,7 +8,6 @@ from marshmallow import Schema, fields, ValidationError
 import logging
 
 from app.services.chat import ChatService
-from app.services.ai_provider import AIProviderService
 from app.utils.decorators import handle_exceptions
 from app.utils.validators import validate_json_request
 
